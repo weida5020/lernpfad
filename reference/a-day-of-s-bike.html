@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A Day of S-bike</title>
+<meta name="claude:search" content="An animated map of one simulated weekday of bike-share rides in Salzburg, each ride drawn as a fading trace of light between stations along the Salzach river. A second view shows one station at a time, picked from a list or the map, as a large 24-petal rosette of its daily rhythm against the whole city's, and a third is a flow chart of rides between city areas by time of day. The ground brightens and darkens with the sun. A prototype data visualization in the spirit of a long-exposure photograph, with a timeline scrubber and station table.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion piece for a pitch: hushed, precise, a little poetic
+   IDEA a long-exposure photograph of the city: every ride leaves a trace of light along the Salzach
+   PICTURE full-width map of Salzburg with ride trails, with a second view that shows one chosen station as a large 24-hour rosette
+   COLOUR river-night ground; Salzburg red = filling, Salzach jade = emptying, grey = balanced; white paper by day
+   TYPE Instrument Serif display + Inter text
+   LAYOUT title and live clock across the top, the picture full width, timeline under it; then findings and the data ask; phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1716);--ink:light-dark(#142320,#e6eeea);--mut:light-dark(#56645f,#97a8a2);--line:light-dark(#dfe6e3,#24322f);--land:light-dark(#f4f7f5,#1b2b29);--landn:light-dark(#dce4e1,#101918);--river:light-dark(#a9d0c7,#1f4a45);--fill:light-dark(#d63a2f,#ff6b5b);--empty:light-dark(#11897c,#4fd1c0);--neu:light-dark(#9aa5a1,#56625f);--trail:light-dark(#142320,#f4fbf6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Instrument Serif",Georgia,serif;font-weight:400;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+h2{font-size:clamp(32px,3.6vw,42px)}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.note{color:var(--mut);font-size:13px}
+button,textarea{font:inherit}
+.rvl{font-family:"Instrument Serif",Georgia,serif!important;font-size:17px!important;font-style:italic}
+svg text{font:13px Inter,system-ui,sans-serif;fill:var(--mut);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hd{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px 48px;align-items:end}
+.hd h1{font-size:clamp(40px,4.6vw,56px)}
+.lede{max-width:58ch;margin:12px 0 6px;font-size:17px}
+.clock{display:grid;justify-items:end;gap:8px}
+.tm{font-family:"Instrument Serif",Georgia,serif;font-size:clamp(60px,7.5vw,96px);line-height:.85;font-variant-numeric:tabular-nums}
+.stats{display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:flex-end;color:var(--mut);font-size:14px}
+.stats b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.hd{grid-template-columns:1fr}.clock{justify-items:start;grid-template-columns:auto 1fr;align-items:end;gap:16px}.stats{justify-content:flex-start;flex-direction:column;gap:0}.lede{font-size:16px}}
+</style>
+<header class="band"><div class="wrap hd">
+  <div>
+    <h1>A day of S-bike</h1>
+    <p class="lede">One weekday of bike-share rides across Salzburg, drawn as light. Every trace is a ride between two stations; a station turns red as bikes pile up and jade as it empties.</p>
+    <p class="note">Prototype: a simulated Tuesday, 22 September 2026. Rides and station positions are approximate, not official S-bike data.</p>
+  </div>
+  <div class="clock" aria-live="off">
+    <div id="tm" class="tm">07:20</div>
+    <div class="stats"><span><b id="sNow">0</b> on the road</span><span><b id="sDone">0</b> rides so far</span><span><b id="sEmpty">0</b> empty, <b id="sFull">0</b> full stations</span></div>
+  </div>
+</div></header>
+
+<main>
+<style>
+.fb{padding-top:0}
+.ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:12px}
+.btn{min-height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;font-weight:500;min-width:96px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:24px;padding:2px}
+.seg button{min-height:44px;padding:0 18px;border:0;border-radius:22px;background:transparent;color:var(--mut);cursor:pointer;font-weight:500}
+.seg button[aria-pressed=true]{background:color-mix(in srgb,var(--ink) 11%,transparent);color:var(--ink)}
+.btn:focus-visible,.seg button:focus-visible,.tl:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--empty);outline-offset:2px}
+.lg{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:13px;color:var(--mut);margin-left:auto}
+.lg[hidden]{display:none}
+.lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.fig{position:relative;height:620px;border-radius:8px;overflow:hidden;background:var(--bg);transition:height .7s ease}
+.fig>svg,.fig>canvas{position:absolute;left:0;top:0;width:100%}
+#ov,#fl{height:100%}
+#flFind{font-size:15px;color:var(--ink);margin:12px 0 0;max-width:80ch}
+#cv,#hc{pointer-events:none}
+.gl{font-size:14px;font-weight:600;fill:var(--ink)}
+.nm{fill:var(--ink)}
+.nm,.gl,#ov .mlab text{pointer-events:none}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 11px;font-size:13px;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.18);width:max-content;max-width:240px;z-index:2}
+.tip b{display:block;font-size:15px;font-weight:600}
+.tl{display:block;width:100%;height:72px;margin-top:10px;cursor:ew-resize;touch-action:none}
+.pick{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.pick select{min-height:44px;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:0 12px;max-width:min(64vw,280px)}
+.sti{position:absolute;right:max(16px,3%);top:50%;transform:translateY(-50%);width:min(36%,360px);opacity:0;pointer-events:none;transition:opacity .5s}
+.sti.on{opacity:1;pointer-events:auto}
+.sti h3{font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:clamp(30px,3.2vw,40px);line-height:1.05;margin:0 0 4px}
+.sti dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:14px 0;font-size:15px}
+.sti dt{color:var(--mut)}.sti dd{margin:0;font-variant-numeric:tabular-nums}
+.sti .say{font-size:16px;margin:0;max-width:34ch}
+@media(max-width:600px){.sti{left:16px;right:16px;width:auto;top:auto;bottom:14px;transform:none}.sti h3{font-size:28px}.sti dl{margin:8px 0;font-size:14px}}
+@media(max-width:700px){.lg{margin-left:0}}
+</style>
+<section class="band fb"><div class="wrap">
+  <div class="ctrl">
+    <button class="btn" id="play" type="button">Pause</button>
+    <div class="seg" id="viewSeg" role="group" aria-label="View"><button type="button" data-v="map" aria-pressed="true">Map</button><button type="button" data-v="rhythm" aria-pressed="false">Rhythm</button><button type="button" data-v="flows" aria-pressed="false">Flows</button></div>
+    <div class="lg" id="lgMap"><span><i style="background:var(--fill)"></i>filling up</span><span><i style="background:var(--neu)"></i>balanced</span><span><i style="background:var(--empty)"></i>emptying</span><span>inner disc: bikes parked now</span></div>
+    <div class="lg" id="lgFl" hidden><div class="seg" id="winSeg" role="group" aria-label="Time window"><button type="button" data-w="morning" aria-pressed="true">7–9</button><button type="button" data-w="midday" aria-pressed="false">11–14</button><button type="button" data-w="evening" aria-pressed="false">16–19</button><button type="button" data-w="day" aria-pressed="false">All day</button></div><span><i style="background:var(--fill)"></i>area filling up</span><span><i style="background:var(--empty)"></i>emptying</span></div>
+    <div class="lg" id="lgRh" hidden><label class="pick">Station <select id="stSel"></select></label><span>One petal per hour, midnight at the top. Length: rides, same scale for every station. Dashed line: the whole city's day, scaled to this station.</span><span><i style="background:var(--fill)"></i>more returns</span><span><i style="background:var(--empty)"></i>more pickups</span></div>
+  </div>
+  <div class="fig" id="fig" role="region" aria-label="Animated map of simulated S-bike rides across Salzburg over one weekday">
+    <svg id="base"></svg><canvas id="cv"></canvas><canvas id="hc"></canvas><svg id="ov"></svg><svg id="fl" role="img" aria-label="Flow chart: where rides start and end, by area" style="opacity:0;pointer-events:none"></svg><div class="sti" id="sti" aria-live="polite"></div><div class="tip" id="tip" hidden></div>
+  </div>
+  <svg class="tl" id="tl" tabindex="0" role="slider" aria-label="Time of day" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="440"></svg>
+  <p class="note" id="flFind" hidden></p>
+  <p class="note">Rides started per 15 minutes; the grey band is daylight (sunrise about 06:54, sunset 19:07), and the map's ground brightens and darkens with it. Red caps: pickups that found their station empty. Drag the timeline or use the arrow keys to move through the day; hover or tap a station for its numbers.</p>
+</div></section>
+
+<style>
+.ins{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:28px 44px;margin-top:22px}
+.ins div{display:grid;gap:6px;align-content:start;border-top:1px solid var(--line);padding-top:14px}
+.ins strong{font-family:"Instrument Serif",Georgia,serif;font-size:clamp(44px,4.6vw,60px);font-weight:400;line-height:.95;font-variant-numeric:tabular-nums}
+.ins p{margin:0;color:var(--mut);font-size:15px;max-width:34ch}
+</style>
+<section class="band"><div class="wrap">
+  <h2>Reading the simulated day</h2>
+  <div class="ins" id="ins"></div>
+</div></section>
+
+<style>
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 64px;align-items:start}
+.cols p{max-width:62ch}
+.ask{margin:0;padding-left:1.1em;display:grid;gap:14px}
+.ask li::marker{color:var(--empty)}
+.ask b{font-weight:600}
+details{margin-top:36px;border-top:1px solid var(--line)}
+summary{cursor:pointer;font-weight:500;min-height:48px;display:flex;align-items:center}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:600}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+textarea{width:100%;min-height:130px;padding:10px;font-size:16px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-family:ui-monospace,Menlo,monospace}
+.imp{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:10px}
+@media(max-width:760px){.cols{grid-template-columns:1fr}table{font-size:13px}th,td{padding:6px 5px}}
+</style>
+<section class="band"><div class="wrap cols">
+  <div>
+    <h2>What real data would add</h2>
+    <p>Everything on this page runs on one table: rides per station pair per hour. Swap the simulation for S-bike's real counts and the drawing stays the same, but every pattern becomes true: where the morning starts, which bridges the city leans on, which stations run dry and when.</p>
+    <p class="note">How the rides here are made up: a gravity model on <span id="mSt">51</span> stations. Each station type (neighbourhood, transit hub, campus, centre, workplace, shopping, leisure) has an hourly profile for how many rides start and end there, and destinations lose pull with distance (about 1.7 km). The day holds <span id="mRides">2,300</span> ride attempts, near the daily average implied by the 165,000 rides reported for mid-August to October 2026. Rides go at 14 km/h on a route 30% longer than the straight line. Bikes start at 62% of each station's docks, rebalancing vans run every 90 minutes from 05:30 to 20:30 and move <span id="mMoved">0</span> bikes from full to empty stations. A rider who finds a station empty walks to one within 450 m if it has a bike; one whose return station is full parks at the nearest with space.</p>
+  </div>
+  <div>
+    <h2>The data ask</h2>
+    <ul class="ask">
+      <li><b>Rides per station pair and hour,</b> split into weekdays and weekends, for a few months. Pairs with fewer than five rides are left out.</li>
+      <li><b>Station fill levels every five minutes,</b> to show when and where stations run empty or full.</li>
+      <li><b>No user IDs, no GPS tracks, no times finer than the hour.</b> Counts between stations describe the city, not the people riding.</li>
+    </ul>
+    <p class="note">In return: a public piece for S-bike's first anniversary in August 2027, and the same views as a working tool for planning new stations.</p>
+  </div>
+</div>
+<div class="wrap">
+  <details>
+    <summary>All stations, simulated totals for the day</summary>
+    <div class="scroll"><table><thead><tr><th>Station</th><th>Type</th><th>Bank</th><th class="n">Pickups</th><th class="n">Returns</th><th class="n">Net</th><th class="n">No bike</th></tr></thead><tbody id="tb"></tbody></table></div>
+  </details>
+  <details>
+    <summary>Try it with your own counts</summary>
+    <p class="note">Paste rows of <code>from,to,hour,rides</code> using the station names from the table above, for example <code>Hauptbahnhof Süd,Unipark Nonntal,8,14</code>. The page redraws the day from your numbers.</p>
+    <textarea id="csv" spellcheck="false" aria-label="Ride counts as CSV">Hauptbahnhof Süd,Unipark Nonntal,8,14
+Lehen,Techno-Z Itzling,8,9
+Unipark Nonntal,Hanuschplatz,12,11
+Europark,Liefering,17,12
+Mirabellplatz,Bahnhof Parsch,17,10</textarea>
+    <div class="imp"><button class="btn" id="use" type="button">Draw these counts</button><button class="btn" id="back" type="button" style="background:transparent;color:var(--ink)">Back to simulation</button><span class="note" id="impMsg"></span></div>
+  </details>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap note">
+  Independent prototype, not affiliated with Salzburger Verkehrsverbund, Stadt or Land Salzburg, or Lime. City boundary: Statistik Austria (CC BY 4.0), via Flooh Perlot's GeoJSON-TopoJSON-Austria. The Salzach's course and the station positions were placed by hand from bridge and landmark coordinates and are approximate.
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+{
+const G={"boundary":[[13.07628,47.75576],[13.07342,47.76274],[13.07206,47.76741],[13.07217,47.77178],[13.07663,47.77153],[13.0799,47.77182],[13.08382,47.77313],[13.08568,47.77522],[13.08544,47.77958],[13.08833,47.7804],[13.0913,47.77911],[13.09559,47.7801],[13.1055,47.78071],[13.10756,47.78149],[13.11025,47.78415],[13.11195,47.78506],[13.11289,47.7874],[13.11229,47.79273],[13.11313,47.79515],[13.11526,47.79707],[13.114,47.79801],[13.11547,47.79934],[13.12243,47.80118],[13.12393,47.80284],[13.12076,47.80418],[13.11291,47.80522],[13.10914,47.80623],[13.10699,47.80481],[13.10342,47.80657],[13.10112,47.80828],[13.09965,47.81237],[13.0963,47.81322],[13.0919,47.81268],[13.08891,47.81153],[13.08614,47.81101],[13.08554,47.81372],[13.08284,47.81534],[13.08204,47.81826],[13.07899,47.81897],[13.07783,47.82133],[13.08056,47.82548],[13.08548,47.8281],[13.08271,47.82886],[13.0782,47.83128],[13.07865,47.83459],[13.07726,47.83619],[13.07493,47.83754],[13.07163,47.83666],[13.06998,47.83731],[13.06671,47.83668],[13.06317,47.83693],[13.06185,47.84084],[13.05996,47.84242],[13.05713,47.84342],[13.05761,47.84178],[13.05571,47.83961],[13.05675,47.83665],[13.05369,47.8339],[13.04781,47.83181],[13.03892,47.83105],[13.03254,47.83028],[13.02723,47.83314],[13.02437,47.83599],[13.02229,47.83601],[13.01989,47.83805],[13.01799,47.84136],[13.01595,47.84241],[13.01739,47.84376],[13.01753,47.84637],[13.0154,47.84678],[13.01337,47.84865],[13.00906,47.84617],[13.00016,47.85392],[12.99858,47.8551],[13.00049,47.85087],[13.00135,47.84708],[13.00111,47.84505],[12.99978,47.84233],[12.99437,47.83771],[12.98626,47.83267],[12.99026,47.8305],[13.00331,47.82044],[13.00128,47.81857],[12.9947,47.81169],[12.98281,47.79632],[12.98726,47.79444],[12.99203,47.79005],[12.99227,47.78911],[12.99609,47.78582],[12.99626,47.78472],[12.99983,47.78217],[12.99908,47.77939],[13.00248,47.77659],[12.99943,47.77287],[12.99821,47.77019],[12.99718,47.7636],[12.99891,47.76214],[13.00719,47.75536],[13.01073,47.75291],[13.01285,47.75192],[13.01635,47.75204],[13.01716,47.7541],[13.02073,47.75637],[13.0256,47.75619],[13.02746,47.75558],[13.0285,47.75352],[13.03223,47.75505],[13.03546,47.75752],[13.04378,47.75954],[13.04601,47.76053],[13.04705,47.76037],[13.05659,47.76272],[13.05967,47.76124],[13.06124,47.75758],[13.06779,47.75398],[13.06819,47.75204],[13.07144,47.75383],[13.07628,47.75576]],"river":[[13.0763,47.7558],[13.076,47.763],[13.0749,47.7709],[13.0728,47.779],[13.0708,47.785],[13.069,47.7899],[13.0628,47.7945],[13.0572,47.7972],[13.0539,47.7981],[13.051,47.7991],[13.049,47.7998],[13.0446,47.8009],[13.0425,47.8022],[13.04,47.8036],[13.0378,47.8051],[13.0368,47.808],[13.0367,47.811],[13.0358,47.815],[13.0342,47.82],[13.0318,47.825],[13.029,47.83],[13.0245,47.834],[13.0223,47.836],[13.0199,47.838],[13.018,47.8414],[13.0174,47.8438],[13.0165,47.8464],[13.012,47.849],[13.004,47.8515],[12.9986,47.8551]],"stations":[{"n":"Hauptbahnhof Süd","lat":47.8127,"lon":13.0447,"role":"hub","cap":30},{"n":"Hbf Lastenstraße","lat":47.8133,"lon":13.0488,"role":"hub","cap":24},{"n":"Mirabellplatz","lat":47.8058,"lon":13.0434,"role":"hub","cap":24},{"n":"Makartplatz","lat":47.8031,"lon":13.044,"role":"centre","cap":16},{"n":"Platzl","lat":47.8013,"lon":13.0462,"role":"centre","cap":14},{"n":"Kongresshaus","lat":47.8073,"lon":13.0447,"role":"centre","cap":14},{"n":"Mozartsteg rechts","lat":47.8007,"lon":13.0485,"role":"centre","cap":12},{"n":"Äußerer Stein","lat":47.7999,"lon":13.0518,"role":"centre","cap":12},{"n":"Elisabeth-Vorstadt","lat":47.8172,"lon":13.0418,"role":"home","cap":14},{"n":"Fanny-v.-Lehnert-Str.","lat":47.8163,"lon":13.0452,"role":"work","cap":14},{"n":"Itzling","lat":47.8228,"lon":13.0428,"role":"home","cap":14},{"n":"Techno-Z Itzling","lat":47.8236,"lon":13.0398,"role":"uni","cap":16},{"n":"Itzling Nord","lat":47.8295,"lon":13.042,"role":"home","cap":12},{"n":"Kasern","lat":47.829,"lon":13.053,"role":"edge","cap":12},{"n":"Sterneckstraße","lat":47.8098,"lon":13.056,"role":"home","cap":14},{"n":"Vogelweiderstraße","lat":47.814,"lon":13.0545,"role":"home","cap":12},{"n":"Schallmoos Nord","lat":47.8215,"lon":13.06,"role":"work","cap":12},{"n":"Bahnhof Gnigl","lat":47.815,"lon":13.0668,"role":"hub","cap":16},{"n":"Bildungscampus Gnigl","lat":47.8135,"lon":13.0726,"role":"home","cap":12},{"n":"Langwied","lat":47.82,"lon":13.078,"role":"home","cap":12},{"n":"Bahnhof Parsch","lat":47.8045,"lon":13.0688,"role":"hub","cap":16},{"n":"Fadingerstraße","lat":47.7995,"lon":13.0645,"role":"home","cap":12},{"n":"Bahnhof Aigen","lat":47.7886,"lon":13.0788,"role":"hub","cap":14},{"n":"Aigen","lat":47.7833,"lon":13.0802,"role":"home","cap":12},{"n":"Hanuschplatz","lat":47.8003,"lon":13.0423,"role":"hub","cap":24},{"n":"Mozartplatz","lat":47.7988,"lon":13.0478,"role":"centre","cap":14},{"n":"Kajetanerplatz","lat":47.7962,"lon":13.0492,"role":"centre","cap":12},{"n":"Festspielhäuser","lat":47.7985,"lon":13.0402,"role":"centre","cap":14},{"n":"Museumsplatz","lat":47.8025,"lon":13.0396,"role":"centre","cap":12},{"n":"Mülln","lat":47.8058,"lon":13.0352,"role":"home","cap":12},{"n":"Landeskrankenhaus","lat":47.8068,"lon":13.03,"role":"work","cap":14},{"n":"Lehen","lat":47.8112,"lon":13.0302,"role":"home","cap":14},{"n":"Lehen Nord","lat":47.8165,"lon":13.0285,"role":"home","cap":12},{"n":"Bahnhof Aiglhof","lat":47.8045,"lon":13.0258,"role":"hub","cap":12},{"n":"Riedenburg","lat":47.7975,"lon":13.0328,"role":"home","cap":12},{"n":"Maxglan","lat":47.7978,"lon":13.0205,"role":"home","cap":12},{"n":"Flughafen","lat":47.7945,"lon":13.004,"role":"edge","cap":12},{"n":"Freiraum Maxglan","lat":47.8096,"lon":13.0117,"role":"home","cap":12},{"n":"Europark","lat":47.8166,"lon":13.0082,"role":"shop","cap":24},{"n":"Liefering","lat":47.8255,"lon":13.014,"role":"home","cap":12},{"n":"Lieferinger Spitz","lat":47.8286,"lon":13.0058,"role":"home","cap":10},{"n":"Leopoldskron","lat":47.788,"lon":13.033,"role":"home","cap":12},{"n":"Gneis","lat":47.7835,"lon":13.047,"role":"home","cap":12},{"n":"Unipark Nonntal","lat":47.7945,"lon":13.0558,"role":"uni","cap":20},{"n":"NAWI Freisaal","lat":47.7863,"lon":13.0585,"role":"uni","cap":16},{"n":"Josefiau","lat":47.7845,"lon":13.0645,"role":"home","cap":12},{"n":"Herrnau","lat":47.779,"lon":13.064,"role":"home","cap":12},{"n":"Alpenstraße","lat":47.7745,"lon":13.0668,"role":"work","cap":12},{"n":"Salzburg Süd","lat":47.77,"lon":13.0705,"role":"hub","cap":14},{"n":"Morzg","lat":47.776,"lon":13.048,"role":"home","cap":10},{"n":"Hellbrunn","lat":47.7628,"lon":13.0612,"role":"leisure","cap":14}]};
+const $=q=>document.querySelector(q);
+const fig=$('#fig'),cv=$('#cv'),ctx=cv.getContext('2d'),hc=$('#hc'),hctx=hc.getContext('2d'),tip=$('#tip'),tlEl=$('#tl');
+const base=d3.select('#base'),ov=d3.select('#ov'),tl=d3.select('#tl');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ROLE={hub:'Transit hub',centre:'City centre',uni:'Campus',work:'Workplaces',shop:'Shopping',leisure:'Leisure',edge:'City edge',home:'Neighbourhood'};
+const GROUPS=[['Transit hubs',['hub']],['Centre',['centre']],['Campus and work',['uni','work']],['Shopping, leisure, city edge',['shop','leisure','edge']],['Neighbourhoods',['home']]];
+const SHORT={'Hauptbahnhof Süd':'Hbf Süd','Hbf Lastenstraße':'Hbf Ost','Bildungscampus Gnigl':'Campus Gnigl','Fanny-v.-Lehnert-Str.':'Lehnert-Str.','Vogelweiderstraße':'Vogelweiderstr.','Lieferinger Spitz':'Liefering Spitz','Landeskrankenhaus':'LKH','Mozartsteg rechts':'Mozartsteg','Elisabeth-Vorstadt':'Elisabeth-V.','Freiraum Maxglan':'Freiraum','Techno-Z Itzling':'Techno-Z','Festspielhäuser':'Festspielhaus','Unipark Nonntal':'Unipark','Sterneckstraße':'Sterneckstr.','Fadingerstraße':'Fadingerstr.','Kajetanerplatz':'Kajetanerpl.','Schallmoos Nord':'Schallmoos N.','Salzburg Süd':'Salzburg Süd'};
+const short=n=>SHORT[n]||n.replace('Bahnhof ','Bf. ');
+const hhmm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.floor(m)%60).padStart(2,'0');
+const fmt=d3.format(',');
+// Sun over Salzburg on 22 Sep 2026 (sunrise equation, minutes after midnight, CEST): civil dawn, sunrise, sunset, civil dusk
+const SUN={dawn:383,rise:414,set:1147,dusk:1178};
+const smooth=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+const daylight=m=>m<SUN.dawn||m>SUN.dusk?0:m<SUN.rise+40?smooth((m-SUN.dawn)/(SUN.rise+40-SUN.dawn)):m>SUN.set-40?smooth((SUN.dusk-m)/(SUN.dusk-SUN.set+40)):1;
+
+/* 1. Stations, distances, which bank of the Salzach */
+const S=G.stations.map((s,i)=>Object.assign({i},s)),N=S.length,cosL=Math.cos(47.8*Math.PI/180);
+const D=S.map(a=>S.map(b=>Math.hypot((b.lon-a.lon)*cosL*111.32,(b.lat-a.lat)*110.57)));
+const NEAR=S.map(a=>d3.range(N).filter(j=>j!==a.i&&D[a.i][j]<=.45).sort((x,y)=>D[a.i][x]-D[a.i][y]));
+for(const s of S){let best=1e9,side=0;const R=G.river;for(let k=0;k<R.length-1;k++){const ax=R[k][0]*cosL,ay=R[k][1],dx=R[k+1][0]*cosL-ax,dy=R[k+1][1]-ay,px=s.lon*cosL,py=s.lat,t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy))),d=Math.hypot(ax+t*dx-px,ay+t*dy-py);if(d<best){best=d;side=dx*(py-ay)-dy*(px-ax)}}s.bank=side>0?'left':'right'}
+const F={type:'Feature',geometry:{type:'Polygon',coordinates:[G.boundary]}};
+if(d3.geoArea(F)>2*Math.PI)G.boundary.reverse();
+
+/* 2. Simulate one weekday: hourly profiles per station type + distance decay */
+let sd=20260817;
+const rnd=()=>{sd=sd+0x6D2B79F5|0;let t=Math.imul(sd^sd>>>15,1|sd);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const bump=(h,m,s,a)=>a*Math.exp(-((h-m)**2)/(2*s*s));
+const P={home:{e:[[7.8,1.1,1],[13,1.5,.35],[19.5,1.5,.3]],a:[[17.6,1.6,1],[12.5,1.2,.3],[22,1.2,.35]],b:.12},
+ centre:{e:[[12.5,1.2,.6],[17.6,1.4,.9],[22.6,1,.6]],a:[[8.6,1,.8],[11,1.2,.5],[19,1.4,.6]],b:.18},
+ hub:{e:[[7.8,.9,1],[17,1.2,.6]],a:[[7.2,.9,.7],[17.6,1.2,1]],b:.15},
+ uni:{e:[[12.4,1,.6],[16.6,1.4,.9]],a:[[8.7,1,1.1],[13.6,1,.5]],b:.08},
+ work:{e:[[16.6,1.2,1.1],[12.2,1,.3]],a:[[7.6,.9,1.1],[13.2,1,.3]],b:.08},
+ shop:{e:[[15,2.5,.6],[19,1.2,.6]],a:[[11,1.5,.4],[16,2.5,.7]],b:.1},
+ leisure:{e:[[16,2,.9]],a:[[12.5,2,.9]],b:.08},
+ edge:{e:[[16,2,.7],[10,1.5,.4]],a:[[8,1.2,.6],[13,2,.5]],b:.12}};
+const prof=(p,k,h)=>p.b*(h>=6?1:.25)+p[k].reduce((s,[m,w,a])=>s+bump(h,m,w,a),0);
+const share=h=>Math.max(.002,.03+bump(h,8,1.1,1)+bump(h,12.6,1.3,.55)+bump(h,17.3,1.6,1.1)+bump(h,21.3,1.4,.32)-(h<5.5?.026:0));
+const pick=w=>{let s=0;for(const x of w)s+=x;let r=rnd()*s;for(let i=0;i<w.length;i++){r-=w[i];if(r<=0)return i}return w.length-1};
+const mkRide=(o,d,t0)=>({o,d,t0,t1:t0+D[o][d]*1.3/14*60+1.5+rnd()*3,bend:(rnd()<.5?-1:1)*(.1+rnd()*.18),missed:false});
+function simulate(){sd=20260817;const TOTAL=2300,sh=d3.range(144).map(k=>share((k+.5)/6)),sum=d3.sum(sh),out=[];
+ for(let k=0;k<144;k++){const h=(k+.5)/6,n=Math.round(TOTAL*sh[k]/sum+rnd()-.5);if(n<1)continue;
+  const we=S.map(s=>s.cap*prof(P[s.role],'e',h)),wa=S.map(s=>s.cap*prof(P[s.role],'a',h));
+  for(let r=0;r<n;r++){const o=pick(we),d=pick(wa.map((w,j)=>j===o?0:w*Math.exp(-D[o][j]/1.7)*(D[o][j]<.35?.15:1)));out.push(mkRide(o,d,k*10+rnd()*10))}}
+ return out}
+
+/* 3. Run the day: bikes per station per minute, missed pickups, totals */
+let rides,BK,CA,CD,HD,HA,OD,bins,moved,maxH;
+function analyze(list){
+ rides=list.sort((a,b)=>a.t0-b.t0);rides.forEach(r=>{r.missed=r.walked=r.redir=false;if(r.o0===undefined){r.o0=r.o;r.d0=r.d}r.o=r.o0;r.d=r.d0});
+ const bikes=S.map(s=>Math.round(s.cap*.62)),cd=new Array(N).fill(0),ca=new Array(N).fill(0),ev=[];
+ BK=new Int16Array(1440*N);CA=new Uint16Array(1441*N);CD=new Uint16Array(1441*N);moved=0;
+ rides.forEach((r,x)=>{ev.push([r.t0,1,x],[r.t1,0,x])});ev.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ const rebalance=()=>{let n=0;const ix=d3.range(N);for(let g=0;g<40;g++){ix.sort((a,b)=>bikes[a]/S[a].cap-bikes[b]/S[b].cap);const lo=ix[0],hi=ix[N-1];if(bikes[hi]/S[hi].cap-bikes[lo]/S[lo].cap<.4)break;bikes[hi]--;bikes[lo]++;n++}return n};
+ let e=0;
+ for(let m=0;m<1440;m++){
+  while(e<ev.length&&ev[e][0]<m+1){const x=ev[e][2],r=rides[x];if(ev[e][1]===1){if(bikes[r.o]<=0){const alt=NEAR[r.o].find(j=>bikes[j]>0&&j!==r.d);if(alt===undefined)r.missed=true;else{r.walked=true;r.o=alt}}if(!r.missed){bikes[r.o]--;cd[r.o]++}}else if(!r.missed){if(bikes[r.d]>=S[r.d].cap){const alt=NEAR[r.d].find(j=>bikes[j]<S[j].cap&&j!==r.o);if(alt!==undefined){r.d=alt;r.redir=true}}bikes[r.d]++;ca[r.d]++}e++}
+  if(m>=330&&m<=1230&&(m-330)%90===0)moved+=rebalance();
+  for(let i=0;i<N;i++){BK[m*N+i]=bikes[i];CA[(m+1)*N+i]=ca[i];CD[(m+1)*N+i]=cd[i]}}
+ HD=new Float32Array(24*N);HA=new Float32Array(24*N);OD=new Uint16Array(N*N);
+ bins=d3.range(96).map(()=>({ok:0,miss:0}));
+ for(const r of rides){bins[Math.min(95,Math.floor(r.t0/15))][r.missed?'miss':'ok']++;if(r.missed)continue;HD[Math.floor(r.t0/60)*N+r.o]++;if(r.t1<1440)HA[Math.floor(r.t1/60)*N+r.d]++;OD[r.o*N+r.d]++}
+ S.forEach(s=>{s.dep=d3.sum(d3.range(24),h=>HD[h*N+s.i]);s.arr=d3.sum(d3.range(24),h=>HA[h*N+s.i]);s.tot=s.dep+s.arr;s.miss=rides.filter(r=>r.missed&&r.o===s.i).length});
+ maxH=d3.max(d3.range(24*N),k=>HD[k]+HA[k])||1;CITY=d3.range(24).map(h=>d3.sum(d3.range(N),i=>HD[h*N+i]+HA[h*N+i]));
+ writeText();fillSel()}
+
+/* 4. Colour: resolve the CSS tokens so canvas and computed fills can use them */
+const probe=document.createElement('i');probe.style.display='none';document.body.append(probe);
+const C={};
+function readPalette(){for(const k of ['bg','ink','mut','fill','empty','neu','trail','land','landn']){probe.style.color=`var(--${k})`;C[k]=getComputedStyle(probe).color}C.dark=d3.hsl(C.bg).l<.4;C.tc=d3.rgb(C.trail)}
+const div=t=>{t=Math.max(-1,Math.min(1,t*1.6));return t<0?d3.interpolateLab(C.neu,C.empty)(-t):d3.interpolateLab(C.neu,C.fill)(t)};
+const ratioAt=(i,m)=>{const k=m>=60?(m-59)*N+i:i,a=CA[(m+1)*N+i]-CA[k],d=CD[(m+1)*N+i]-CD[k];return(a-d)/(a+d+3)};
+const hourRatio=(i,h)=>{const a=HA[h*N+i],d=HD[h*N+i];return(a-d)/(a+d+2)};
+
+/* 5. Layout: map projection and the rhythm grid */
+let view='map',W=0,MH=0,stG,selSt=null,CITY=[],T=440,tPrev=440,playing=!reduce,last=null,lastM=-1,lastH=-1,lastB=-1,drag=false;
+const rr=d=>(W<600?.8:1)*(2.6+Math.sqrt(d.cap)*1.05);
+const tr=d=>`translate(${d.x},${d.y})`;
+const figH=()=>view==='rhythm'&&W<600?MH+280:MH;
+const big=()=>{const nar=W<600,R=nar?Math.min(W*.34,MH*.38):Math.min(MH*.4,W*.24);return{R,r0:R*.14,cx:nar?W/2:W*.32,cy:MH/2}};
+function layout(){W=fig.clientWidth;MH=W<600?Math.round(Math.min(W*1.1,540)):Math.round(Math.max(440,Math.min(780,innerHeight*.74)));
+ const pad=W<600?30:58,proj=d3.geoMercator().fitExtent([[pad,pad],[W-pad,MH-pad]],{type:'MultiPoint',coordinates:S.map(s=>[s.lon,s.lat])});
+ for(const s of S)[s.x,s.y]=proj([s.lon,s.lat]);
+ fig.style.height=figH()+'px';
+ const dpr=Math.min(2,devicePixelRatio||1);for(const [c,x] of [[cv,ctx],[hc,hctx]]){c.width=Math.round(W*dpr);c.height=Math.round(MH*dpr);c.style.height=MH+'px';x.setTransform(dpr,0,0,dpr,0,0)}
+ drawBase(proj);buildStations();drawTimeline();lastM=lastH=lastB=-1;update();expose();if(view==='flows')drawFlows(false)}
+
+function drawBase(proj){const g=d3.geoPath(proj),k=W<600?.7:1;base.attr('height',MH).selectAll('*').remove();
+ base.append('path').attr('id','land').attr('d',g(F)).style('fill','var(--land)').style('stroke','var(--line)').attr('stroke-width',1.2);
+ base.append('path').attr('id','rv').attr('d',d3.line().curve(d3.curveCatmullRom.alpha(.5))(G.river.map(c=>proj(c)))).style('fill','none').style('stroke','var(--river)').attr('stroke-width',9*k).attr('stroke-linecap','round').attr('stroke-linejoin','round');
+ const lp=proj([13.0738,47.7765]);base.append('text').attr('x',lp[0]+10*k).attr('y',lp[1]+4).attr('class','rvl').text('Salzach')}
+
+function buildStations(){ov.selectAll('*').remove();ov.append('g').attr('class','links');
+ const ML=W>=600?[['Europark','Europark',-14,4,'end'],['Hellbrunn','Hellbrunn',14,4,'start'],['Flughafen','Flughafen',0,24,'middle'],['Itzling Nord','Itzling',14,-4,'start'],['Bahnhof Aigen','Aigen',14,4,'start'],['Lieferinger Spitz','Liefering',-14,4,'end']]:[];
+ ov.append('g').attr('class','mlab').style('opacity',view==='map'?1:0).selectAll('text').data(ML).join('text').attr('x',d=>S.find(s=>s.n===d[0]).x+d[2]).attr('y',d=>S.find(s=>s.n===d[0]).y+d[3]).attr('text-anchor',d=>d[4]).text(d=>d[1]);
+ stG=ov.append('g').selectAll('g').data(S).join('g').attr('class','st').attr('transform',tr).style('cursor','pointer').style('opacity',view==='map'?1:0).style('pointer-events',view==='map'?null:'none');
+ stG.append('circle').attr('class','ring').attr('fill','none').attr('stroke-width',2).attr('r',rr);
+ stG.append('circle').attr('class','disc');
+ stG.append('circle').attr('r',16).attr('fill','transparent');
+ stG.on('pointerenter',(ev,d)=>hover(d)).on('pointerleave',unhover).on('pointerdown',(ev,d)=>{ev.stopPropagation();hover(d);selSt=d.i;$('#stSel').value=d.i});
+ const B=big(),bg=ov.append('g').attr('class','big').attr('transform',`translate(${B.cx},${B.cy})`).style('opacity',view==='rhythm'?1:0).style('pointer-events','none');
+ bg.append('g').attr('class','bp');bg.append('g').attr('class','bg');
+ bg.append('g').selectAll('text').data([[0,'0:00'],[6,'6:00'],[12,'12:00'],[18,'18:00']]).join('text').attr('x',d=>Math.sin(d[0]/12*Math.PI)*(B.R+16)).attr('y',d=>-Math.cos(d[0]/12*Math.PI)*(B.R+16)+4).attr('text-anchor',d=>d[0]===6?'start':d[0]===18?'end':'middle').text(d=>d[1]);
+ paint()}
+
+/* One station's day as a large rosette, with the whole city's rhythm dashed behind it */
+function drawBig(anim){const g=ov.select('.big');if(g.empty()||selSt===null)return;const B=big(),i=selSt,arc=d3.arc().cornerRadius(2),gap=.02,an=h=>({startAngle:h/12*Math.PI+gap,endAngle:(h+1)/12*Math.PI-gap});
+ const len=h=>B.r0+(B.R-B.r0)*Math.sqrt((HD[h*N+i]+HA[h*N+i])/maxH),smax=d3.max(d3.range(24),len),cmax=d3.max(CITY)||1,gl=h=>B.r0+(smax-B.r0)*Math.sqrt(CITY[h]/cmax);
+ const mk=(h,r)=>arc({innerRadius:B.r0,outerRadius:Math.max(B.r0+.5,r),...an(h)});
+ const set=(sel,rf)=>{sel.each(function(h){this._t=rf(h)});
+  if(anim&&!reduce)sel.transition().duration(650).ease(d3.easeCubicInOut).attrTween('d',function(h){const ip=d3.interpolateNumber(this._r??this._t,this._t);return u=>{this._r=ip(u);return mk(h,this._r)}});
+  else sel.interrupt().attr('d',function(h){this._r=this._t;return mk(h,this._t)})};
+ set(g.select('.bp').selectAll('path').data(d3.range(24)).join('path').attr('fill',h=>div(hourRatio(i,h))),len);
+ const line=d3.lineRadial().angle(h=>(h+.5)/12*Math.PI).curve(d3.curveCardinalClosed.tension(.3)),gp=g.select('.bg').selectAll('path').data([0]).join('path').style('fill','none').style('stroke','var(--ink)').attr('stroke-width',1.5).attr('stroke-dasharray','4 4').attr('opacity',.55),gt=d3.range(24).map(gl);
+ const gd=r=>line.radius(h=>r[h])(d3.range(24));
+ if(anim&&!reduce)gp.transition().duration(650).ease(d3.easeCubicInOut).attrTween('d',function(){const ip=d3.interpolateArray(this._g||gt,gt);return u=>{this._g=ip(u);return gd(this._g)}});
+ else gp.interrupt().each(function(){this._g=gt}).attr('d',gd(gt));
+ writeInfo();lastH=-1;lastM=-1}
+function writeInfo(){const el=$('#sti');if(selSt===null)return;const s=S[selSt],i=s.i,pk=d3.maxIndex(d3.range(24),h=>HD[h*N+i]+HA[h*N+i]);
+ const to=d3.range(N).map(j=>({j,c:OD[i*N+j]+OD[j*N+i]})).filter(l=>l.c>0).sort((a,b)=>b.c-a.c).slice(0,3);
+ const net=(a,b)=>d3.sum(d3.range(a,b),h=>HA[h*N+i]-HD[h*N+i])/Math.max(1,s.tot),mo=net(6,10),ev=net(16,20);
+ const say=mo>.06&&ev<-.06?'Fills up in the morning and empties in the evening: a place people ride to.':mo<-.06&&ev>.06?'Empties in the morning and fills up in the evening: a place people ride from.':`Busiest from ${hhmm(pk*60)} to ${hhmm(pk*60+60)}; pickups and returns roughly balance over the day.`;
+ const h3=document.createElement('h3');h3.textContent=s.n;const dl=document.createElement('dl');
+ for(const [k,v] of [['Type',`${ROLE[s.role]}, ${s.bank} bank`],['Docks',s.cap],['Pickups',fmt(s.dep)],['Returns',fmt(s.arr)],['Busiest hour',`${hhmm(pk*60)} to ${hhmm(pk*60+60)}`],['Most rides with',to.map(l=>`${short(S[l.j].n)} (${l.c})`).join(', ')||'none']]){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd)}
+ const p=document.createElement('p');p.className='say';p.textContent=say;el.replaceChildren(h3,dl,p)}
+function fillSel(){const sel=$('#stSel');if(selSt===null)selSt=d3.greatest(S,s=>s.tot).i;sel.replaceChildren(...GROUPS.map(([t,roles])=>{const og=document.createElement('optgroup');og.label=t;
+ for(const s of S.filter(s=>roles.includes(s.role)).sort((a,b)=>b.tot-a.tot)){const o=document.createElement('option');o.value=s.i;o.textContent=s.n;og.append(o)}return og}));sel.value=selSt}
+
+function paint(){drawBig(false);lastM=lastH=-1}
+
+function drawTimeline(){const w=tlEl.clientWidth||W,h=72,ax=18,y=d3.scaleLinear().domain([0,d3.max(bins,b=>b.ok+b.miss)||1]).range([0,h-ax-6]),bw=w/96;
+ tl.attr('viewBox',`0 0 ${w} ${h}`).selectAll('*').remove();
+ tl.append('rect').attr('x',SUN.rise/1440*w).attr('width',(SUN.set-SUN.rise)/1440*w).attr('y',0).attr('height',h-ax).attr('rx',3).style('fill','var(--line)').attr('opacity',.55);
+ tl.append('g').selectAll('rect').data(bins).join('rect').attr('class','bar').attr('x',(d,i)=>i*bw+.5).attr('width',Math.max(1,bw-1.5)).attr('y',d=>h-ax-y(d.ok)).attr('height',d=>y(d.ok)).attr('rx',Math.min(2,bw/3));
+ tl.append('g').selectAll('rect').data(bins).join('rect').attr('x',(d,i)=>i*bw+.5).attr('width',Math.max(1,bw-1.5)).attr('y',d=>h-ax-y(d.ok)-y(d.miss)-(d.miss?2:0)).attr('height',d=>y(d.miss)).attr('rx',Math.min(2,bw/3)).style('fill','var(--fill)');
+ tl.append('g').selectAll('text').data([0,6,12,18,24]).join('text').attr('x',t=>t/24*w).attr('y',h-3).attr('text-anchor',t=>t===0?'start':t===24?'end':'middle').text(t=>`${t}:00`);
+ tl.append('line').attr('class','ph').attr('y1',0).attr('y2',h-ax).style('stroke','var(--ink)').attr('stroke-width',2)}
+
+/* 6. Animation: trails on canvas, station state per minute */
+const pt=(r,p)=>{const a=S[r.o],b=S[r.d],cx=(a.x+b.x)/2-(b.y-a.y)*r.bend,cy=(a.y+b.y)/2+(b.x-a.x)*r.bend,q=1-p;return[q*q*a.x+2*q*p*cx+p*p*b.x,q*q*a.y+2*q*p*cy+p*p*b.y]};
+const rgba=a=>`rgba(${C.tc.r},${C.tc.g},${C.tc.b},${a})`;
+function seg(t0,t1,alpha){ctx.strokeStyle=rgba(alpha);ctx.lineWidth=1.4;ctx.lineCap='round';
+ for(const r of rides){if(r.t0>t1)break;if(r.missed||r.t1<t0)continue;const d=r.t1-r.t0,p0=Math.max(0,(t0-r.t0)/d),p1=Math.min(1,(t1-r.t0)/d);if(p1<=p0)continue;
+  let [x,y]=pt(r,p0);ctx.beginPath();ctx.moveTo(x,y);for(let s=1;s<=3;s++){[x,y]=pt(r,p0+(p1-p0)*s/3);ctx.lineTo(x,y)}ctx.stroke()}}
+function heads(){hctx.clearRect(0,0,W,MH);if(view!=='map')return;hctx.fillStyle=rgba(.95);hctx.shadowColor=rgba(C.dark?.9:0);hctx.shadowBlur=C.dark?7:0;
+ for(const r of rides){if(r.t0>T)break;if(r.missed||r.t1<=T)continue;const [x,y]=pt(r,(T-r.t0)/(r.t1-r.t0));hctx.beginPath();hctx.arc(x,y,2.1,0,6.2832);hctx.fill()}}
+const A=()=>C.dark?.4:.28;
+function trails(){if(view!=='map'||T===tPrev){tPrev=T;return}
+ ctx.globalCompositeOperation='destination-out';ctx.fillStyle='rgba(0,0,0,.032)';ctx.fillRect(0,0,W,MH);
+ ctx.globalCompositeOperation=C.dark?'lighter':'source-over';seg(tPrev,T,A());tPrev=T}
+function expose(){ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,W,MH);tPrev=T;if(view!=='map')return;
+ ctx.globalCompositeOperation=C.dark?'lighter':'source-over';for(let k=8;k>=1;k--)seg(T-4*k,T-4*(k-1),A()*(9-k)/8)}
+
+function update(){const m=Math.min(1439,Math.floor(T));if(m===lastM)return;lastM=m;
+ $('#tm').textContent=hhmm(m);tlEl.setAttribute('aria-valuenow',m);tlEl.setAttribute('aria-valuetext',hhmm(m));
+ let now=0,done=0,em=0,fu=0;for(const r of rides){if(r.t0>T)break;if(r.missed)continue;done++;if(r.t1>T)now++}
+ for(let i=0;i<N;i++){const b=BK[m*N+i];if(b<=0)em++;else if(b>=S[i].cap)fu++}
+ $('#sNow').textContent=now;$('#sDone').textContent=fmt(done);$('#sEmpty').textContent=em;$('#sFull').textContent=fu;
+ base.select('#land').style('fill',d3.interpolateLab(C.landn,C.land)(daylight(m)));
+ if(view==='map'){stG.select('.ring').attr('stroke',d=>div(ratioAt(d.i,m)));stG.select('.disc').attr('r',d=>rr(d)*.8*Math.sqrt(Math.max(0,Math.min(1,BK[m*N+d.i]/d.cap)))).attr('fill',d=>div(ratioAt(d.i,m)))}
+ const h=Math.floor(m/60);if(h!==lastH&&view==='rhythm'){lastH=h;ov.select('.big .bp').selectAll('path').attr('stroke',p=>p===h?C.ink:'none').attr('stroke-width',2)}
+ const b=Math.floor(m/15),w=tlEl.clientWidth||W;if(b!==lastB){lastB=b;tl.selectAll('.bar').style('fill',(d,i)=>i<=b?'var(--ink)':'var(--mut)').attr('opacity',(d,i)=>i<=b?.75:.3)}
+ tl.select('.ph').attr('x1',m/1440*w).attr('x2',m/1440*w)}
+
+function frame(now){if(playing&&last!==null&&!drag){T+=(now-last)/1000*24;if(T>=1440){T=0;expose()}}last=now;trails();heads();update();requestAnimationFrame(frame)}
+const jump=t=>{T=Math.max(0,Math.min(1439.5,t));expose();lastM=-1;update()};
+
+/* 7. Hover: tooltip and the station's strongest connections */
+function hover(d){const m=Math.min(1439,Math.floor(T)),b=BK[m*N+d.i],pk=d3.maxIndex(d3.range(24),h=>HD[h*N+d.i]+HA[h*N+d.i]),to=d3.range(N).map(j=>({j,c:OD[d.i*N+j]+OD[j*N+d.i]})).filter(l=>l.c>0).sort((a,b)=>b.c-a.c).slice(0,6);
+ tip.replaceChildren();const add=(t,tag='div')=>{const e=document.createElement(tag);e.textContent=t;tip.append(e)};
+ add(d.n,'b');add(`${ROLE[d.role]}, ${d.bank} bank`);add(`Bikes at ${hhmm(m)}: ${Math.max(0,Math.min(b,d.cap))} of ${d.cap} docks`+(b>d.cap?`, ${b-d.cap} more parked beside it`:''));add(`Today: ${d.dep} pickups, ${d.arr} returns`);add(`Busiest hour: ${hhmm(pk*60)} to ${hhmm(pk*60+60)}`);if(to.length)add(`Most rides with: ${S[to[0].j].n}`);
+ tip.hidden=false;const p=d,tw=tip.offsetWidth,th=tip.offsetHeight,fh=fig.clientHeight;
+ tip.style.left=Math.max(8,p.x>W*.6?p.x-16-tw:Math.min(W-tw-8,p.x+16))+'px';tip.style.top=Math.max(8,Math.min(fh-th-8,p.y-24))+'px';
+ const L=ov.select('.links');L.selectAll('*').remove();if(view!=='map'||!to.length)return;const mx=to[0].c;
+ L.selectAll('path').data(to).join('path').attr('d',l=>{const a=d,b2=S[l.j],cx=(a.x+b2.x)/2-(b2.y-a.y)*.2,cy=(a.y+b2.y)/2+(b2.x-a.x)*.2;return`M${a.x},${a.y}Q${cx},${cy} ${b2.x},${b2.y}`}).style('fill','none').style('stroke','var(--ink)').attr('stroke-width',l=>1+3*l.c/mx).attr('opacity',.65).attr('stroke-linecap','round')}
+function unhover(){tip.hidden=true;ov.select('.links').selectAll('*').remove()}
+
+/* 8. Switch between the map and the rhythm garden */
+function setView(v){if(v===view)return;view=v;unhover();
+ document.querySelectorAll('#viewSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));$('#lgMap').hidden=v!=='map';$('#lgRh').hidden=v!=='rhythm';$('#lgFl').hidden=v!=='flows';$('#flFind').hidden=v!=='flows';
+ fig.style.height=figH()+'px';$('#sti').classList.toggle('on',v==='rhythm');
+ const dur=reduce?0:1100,isF=v==='flows';
+ fl.style('pointer-events',isF?'auto':'none').transition().duration(dur*.6).style('opacity',isF?1:0);
+ ov.style('pointer-events',isF?'none':null).transition().duration(dur*.6).style('opacity',isF?0:1);
+ if(isF){drawFlows(true);d3.selectAll('#base,#cv,#hc').transition().duration(dur*.6).style('opacity',0);lastM=-1;return}
+ stG.style('pointer-events',v==='map'?null:'none').transition().duration(dur*.6).style('opacity',v==='map'?1:0);
+ if(v==='rhythm')drawBig(false);ov.select('.big').transition().duration(dur).style('opacity',v==='rhythm'?1:0);
+ ov.select('.mlab').transition().duration(dur*.5).style('opacity',v==='map'?1:0);
+ d3.selectAll('#base,#cv,#hc').transition().duration(dur*.6).style('opacity',v==='map'?1:0);
+ lastM=lastH=-1;setTimeout(()=>{lastM=-1;update()},dur+60);expose()}
+
+/* 9. Flows: where rides start (left) and end (right), grouped into areas; left-bank areas first */
+const AREAS=[['Lehen & Liefering','Lehen',['Mülln','Landeskrankenhaus','Lehen','Lehen Nord','Liefering','Lieferinger Spitz']],
+ ['Maxglan & Europark','Maxglan',['Bahnhof Aiglhof','Riedenburg','Maxglan','Flughafen','Freiraum Maxglan','Europark']],
+ ['Altstadt','Altstadt',['Hanuschplatz','Mozartplatz','Kajetanerplatz','Festspielhäuser','Museumsplatz']],
+ ['Nonntal & Uni','Nonntal',['Unipark Nonntal','NAWI Freisaal','Leopoldskron','Gneis','Josefiau']],
+ ['Süd & Hellbrunn','Süd',['Herrnau','Alpenstraße','Salzburg Süd','Morzg','Hellbrunn']],
+ ['Itzling & Schallmoos','Itzling',['Itzling','Techno-Z Itzling','Itzling Nord','Kasern','Sterneckstraße','Vogelweiderstraße','Schallmoos Nord']],
+ ['Neustadt & Hbf','Neustadt',['Hauptbahnhof Süd','Hbf Lastenstraße','Mirabellplatz','Makartplatz','Platzl','Kongresshaus','Mozartsteg rechts','Äußerer Stein','Elisabeth-Vorstadt','Fanny-v.-Lehnert-Str.']],
+ ['Gnigl, Parsch & Aigen','Gnigl',['Bahnhof Gnigl','Bildungscampus Gnigl','Langwied','Bahnhof Parsch','Fadingerstraße','Bahnhof Aigen','Aigen']]];
+const NA=AREAS.length,LEFTB=5,CORE=[2,3,6],AOF=new Array(N).fill(0);AREAS.forEach((a,k)=>a[2].forEach(n=>{const s=S.find(x=>x.n===n);if(s)AOF[s.i]=k}));
+const WIN={morning:[420,540,'7 to 9'],midday:[660,840,'11 to 14'],evening:[960,1140,'16 to 19'],day:[0,1440,'All day']};
+let win='morning';const fl=d3.select('#fl');
+function drawFlows(animate){
+ const [w0,w1,wl]=WIN[win],M=d3.range(NA).map(()=>new Array(NA).fill(0));
+ for(const r of rides){if(!r.missed&&r.t0>=w0&&r.t0<w1)M[AOF[r.o]][AOF[r.d]]++}
+ const out=M.map(r=>d3.sum(r)),inn=d3.range(NA).map(j=>d3.sum(M,r=>r[j])),tot=Math.max(1,d3.sum(out));
+ const narrow=W<600,LW=narrow?Math.round(W*.3):210,BW=12,xL=LW,xR=W-LW-BW,top=44,gap=8,bankGap=28,k=(MH-top-14-gap*(NA-2)-bankGap)/tot;
+ const ypos=v=>{let c=top;return v.map((x,a)=>{if(a===LEFTB)c+=bankGap;else if(a>0)c+=gap;const y=c;c+=x*k;return y})};
+ const yL=ypos(out),yR=ypos(inn),oL=yL.slice(),oR=yR.slice(),ribs=[];
+ for(let o=0;o<NA;o++)for(let d=0;d<NA;d++){const h=M[o][d]*k;ribs.push({o,d,f:M[o][d],y0:oL[o],y1:oR[d],h});oL[o]+=h;oR[d]+=h}
+ const x0=xL+BW,x1=xR,xm=(x0+x1)/2,q=n=>n.toFixed(1);
+ const P=r=>`M${q(x0)},${q(r.y0)}C${q(xm)},${q(r.y0)} ${q(xm)},${q(r.y1)} ${q(x1)},${q(r.y1)}L${q(x1)},${q(r.y1+r.h)}C${q(xm)},${q(r.y1+r.h)} ${q(xm)},${q(r.y0+r.h)} ${q(x0)},${q(r.y0+r.h)}Z`;
+ const net=a=>(inn[a]-out[a])/(inn[a]+out[a]+3),dur=animate&&!reduce?800:0;
+ fl.attr('viewBox',`0 0 ${W} ${MH}`);
+ if(fl.select('g.ribs').empty()){fl.append('g').attr('class','ribs');fl.append('g').attr('class','nodes');fl.append('g').attr('class','labs')}
+ const rp=fl.select('g.ribs').selectAll('path').data(ribs,r=>r.o+'-'+r.d).join(e=>e.append('path').attr('d',P)).style('fill',C.ink).attr('fill-opacity',.16);
+ rp.transition().duration(dur).ease(d3.easeCubicInOut).attr('d',P);
+ const nodes=d3.range(NA).flatMap(a=>[{key:'L'+a,a,side:'L',x:xL,y:yL[a],v:out[a]},{key:'R'+a,a,side:'R',x:xR,y:yR[a],v:inn[a]}]);
+ const hl=n=>rp.attr('fill-opacity',r=>!n?.16:(n.side==='L'?r.o:r.d)===n.a?.55:.05);
+ fl.select('g.nodes').selectAll('rect').data(nodes,n=>n.key).join('rect').attr('x',n=>n.x).attr('width',BW).attr('rx',2).style('fill',n=>div(net(n.a))).style('cursor','pointer')
+  .on('pointerenter',(e,n)=>hl(n)).on('pointerleave',()=>hl(null)).transition().duration(dur).ease(d3.easeCubicInOut).attr('y',n=>n.y).attr('height',n=>Math.max(1,n.v*k));
+ const labs=nodes.map(n=>({key:n.key,x:n.side==='L'?xL-8:xR+BW+8,y:n.y+n.v*k/2+4,anchor:n.side==='L'?'end':'start',name:narrow?AREAS[n.a][1]:AREAS[n.a][0],v:n.v}))
+  .concat([{key:'hL',x:0,y:16,anchor:'start',name:'Rides start in',v:null,head:1},{key:'hR',x:W,y:16,anchor:'end',name:'Rides end in',v:null,head:1},
+   {key:'bL',x:0,y:top-8,anchor:'start',name:'Left bank',v:null},{key:'bR',x:0,y:yL[LEFTB]-9,anchor:'start',name:'Right bank',v:null}]);
+ const tx=fl.select('g.labs').selectAll('text').data(labs,l=>l.key).join('text').attr('x',l=>l.x).attr('text-anchor',l=>l.anchor).style('fill',l=>l.head?'var(--ink)':null).style('font-weight',l=>l.head?600:null);
+ tx.text(l=>l.name);tx.filter(l=>l.v!==null).append('tspan').style('fill','var(--mut)').text(l=>' '+fmt(l.v));
+ tx.transition().duration(dur).ease(d3.easeCubicInOut).attr('y',l=>l.key==='bR'?yL[LEFTB]-9:l.y);
+ let best=[0,1,0];for(let o=0;o<NA;o++)for(let d=0;d<NA;d++)if(o!==d&&M[o][d]>best[2])best=[o,d,M[o][d]];
+ const pc=v=>Math.round(100*v/tot),cross=d3.sum(ribs.filter(r=>(r.o<LEFTB)!==(r.d<LEFTB)),r=>r.f);
+ $('#flFind').textContent=`${wl}${win==='day'?'':' o’clock'}: ${pc(d3.sum(CORE,a=>inn[a]))}% of rides end in the centre or at the university, ${pc(d3.sum(CORE,a=>out[a]))}% start there, and ${pc(cross)}% cross the Salzach. Biggest stream: ${AREAS[best[0]][0]} to ${AREAS[best[1]][0]}, ${fmt(best[2])} rides. Hover an area to follow its rides.`}
+
+/* 10. Text that comes from the data: findings, table, method numbers */
+function writeText(){const ok=rides.filter(r=>!r.missed),n=ok.length,miss=rides.length-n,pc=x=>Math.round(100*x/Math.max(1,n));
+ const rush=ok.filter(r=>(r.t0>=420&&r.t0<540)||(r.t0>=960&&r.t0<1080)).length,cross=ok.filter(r=>S[r.o].bank!==S[r.d].bank).length;
+ let bp=[0,1,0];for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const c=OD[i*N+j]+OD[j*N+i];if(c>bp[2])bp=[i,j,c]}
+ const ms=d3.greatest(S,s=>s.miss),mh=ms&&ms.miss?d3.mode(rides.filter(r=>r.missed&&r.o===ms.i),r=>Math.floor(r.t0/60)):0,busy=d3.greatest(S,s=>s.tot);
+ const items=[[`${pc(rush)}%`,`of the day's ${fmt(n)} rides start in the two rush hours, 7 to 9 and 16 to 18. ${busy.n} is the busiest station with ${busy.tot} pickups and returns.`],
+  [`${pc(cross)}%`,`of rides cross the Salzach. The busiest pair is ${S[bp[0]].n} and ${S[bp[1]].n}, with ${bp[2]} rides between them.`],
+  [fmt(miss),miss?`pickups found an empty station. The most were at ${ms.n} (${ms.miss}), around ${hhmm(mh*60)}.`:`pickups found an empty station.`],
+  [fmt(moved),`bikes moved by rebalancing vans every 90 minutes. ${fmt(rides.filter(r=>r.walked).length)} riders walked to a nearby station for a bike, and ${fmt(rides.filter(r=>r.redir).length)} parked one station on because theirs was full.`]];
+ const ins=$('#ins');ins.replaceChildren(...items.map(([a,b])=>{const d=document.createElement('div'),s=document.createElement('strong'),p=document.createElement('p');s.textContent=a;p.textContent=b;d.append(s,p);return d}));
+ const tb=$('#tb');tb.replaceChildren(...[...S].sort((a,b)=>b.tot-a.tot).map(s=>{const tr=document.createElement('tr');for(const [v,c] of [[s.n],[ROLE[s.role]],[s.bank],[s.dep,1],[s.arr,1],[(s.arr-s.dep>0?'+':'')+(s.arr-s.dep),1],[s.miss,1]]){const td=document.createElement('td');td.textContent=v;if(c)td.className='n';tr.append(td)}return tr}));
+ $('#mSt').textContent=N;$('#mRides').textContent=fmt(rides.length);$('#mMoved').textContent=fmt(moved)}
+
+/* 11. Bring your own counts */
+function useCSV(){const idx=new Map(S.map(s=>[s.n.toLowerCase(),s.i])),list=[],bad=[];
+ for(const line of $('#csv').value.split(/\r?\n/)){const f=line.split(',').map(x=>x.trim());if(f.length<4||!f[0])continue;const o=idx.get(f[0].toLowerCase()),d=idx.get(f[1].toLowerCase()),h=+f[2],c=Math.round(+f[3]);
+  if(o===undefined||d===undefined||o===d||!(h>=0&&h<24)||!(c>0)){bad.push(f[0]);continue}for(let k=0;k<Math.min(c,2000);k++)list.push(mkRide(o,d,h*60+rnd()*60))}
+ if(!list.length){$('#impMsg').textContent='No usable rows. Check the station names and the hour (0 to 23).';return}
+ analyze(list);layout();$('#impMsg').textContent=`Drawing ${fmt(list.length)} rides from your counts`+(bad.length?`; ${bad.length} rows skipped.`:'.');fig.scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})}
+
+/* 12. Wire it up */
+readPalette();analyze(simulate());layout();
+new ResizeObserver(()=>{if(Math.abs(fig.clientWidth-W)>1)layout()}).observe(fig);
+const retheme=()=>{readPalette();paint();lastM=-1;update();expose();if(view==='flows')drawFlows(false)};
+new MutationObserver(retheme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',retheme);
+$('#play').textContent=playing?'Pause':'Play';
+$('#play').addEventListener('click',()=>{playing=!playing;$('#play').textContent=playing?'Pause':'Play'});
+document.querySelectorAll('#viewSeg button').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.v)));
+document.querySelectorAll('#winSeg button').forEach(b=>b.addEventListener('click',()=>{win=b.dataset.w;document.querySelectorAll('#winSeg button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));drawFlows(true)}));
+fig.addEventListener('pointerdown',unhover);
+const fromX=ev=>{const r=tlEl.getBoundingClientRect();jump((ev.clientX-r.left)/r.width*1440)};
+tlEl.addEventListener('pointerdown',ev=>{tlEl.setPointerCapture(ev.pointerId);drag=true;fromX(ev)});
+tlEl.addEventListener('pointermove',ev=>{if(drag)fromX(ev)});
+tlEl.addEventListener('pointerup',()=>{drag=false});
+tlEl.addEventListener('keydown',ev=>{const k={ArrowLeft:-15,ArrowRight:15,PageDown:-60,PageUp:60}[ev.key];if(k!==undefined){jump(T+k);ev.preventDefault()}else if(ev.key==='Home'){jump(0);ev.preventDefault()}else if(ev.key==='End'){jump(1439);ev.preventDefault()}});
+$('#use').addEventListener('click',useCSV);
+$('#stSel').addEventListener('change',e=>{selSt=+e.target.value;drawBig(true)});
+$('#back').addEventListener('click',()=>{analyze(simulate());layout();$('#impMsg').textContent='Back to the simulated day.'});
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
